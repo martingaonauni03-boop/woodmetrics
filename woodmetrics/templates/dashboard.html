@@ -1,39 +1,78 @@
 {% extends 'base.html' %}
 {% block content %}
-<div class="heading">
-  <h1>Administración</h1>
-  <a class="button" href="{{ url_for('web.edit',entity='orders') }}">+ Nuevo pedido</a>
-</div>
-<div class="metrics">
-  {% for key,label in [('orders','Pedidos'),('clients','Clientes'),('board_types','Tipos de tablero'),('formats','Formatos')] %}
-  <a class="metric" href="{{ url_for('web.listing',entity=key) if g.user.role=='admin' or key not in admin_only else '#' }}">
-    <span>{{ label }}</span>
-    <strong>{{ counts[key] }}</strong>
-  </a>
-  {% endfor %}
-</div>
-<section class="panel">
-  <div class="panel-title">
-    <h2>Últimos pedidos</h2>
-    <a href="{{ url_for('web.listing',entity='orders') }}">Ver todos</a>
+  <div class="heading">
+    <h1>
+      Administración
+    </h1>
+    <a class="button" href="{{ url_for('web.edit',entity='orders') }}">
+      + Nuevo pedido
+    </a>
   </div>
-  {% if recent %}
-  <div class="table-wrap">
-    <table>
-      <thead><tr><th>Pedido / cliente</th><th>Estado</th><th>Versión</th></tr></thead>
-      <tbody>
-        {% for o in recent %}
-        <tr>
-          <td><strong>{{ o.name }}</strong><small>{{ o.client }}</small></td>
-          <td><span class="badge {{ o.status|lower }}">{{ o.status }}</span></td>
-          <td>v{{ o.version }}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+  <div class="metrics">
+    {% for key,label in [('orders','Pedidos'),('clients','Clientes'),('board_types','Tipos de tablero'),('formats','Formatos')] %}
+      <a class="metric" href="{{ url_for('web.listing',entity=key) if g.user.role=='admin' or key not in admin_only else '#' }}">
+        <span>
+          {{ label }}
+        </span>
+        <strong>
+          {{ counts[key] }}
+        </strong>
+      </a>
+    {% endfor %}
   </div>
-  {% else %}
-  <div class="empty">No hay pedidos registrados.</div>
-  {% endif %}
-</section>
+  <section class="panel">
+    <div class="panel-title">
+      <h2>
+        Últimos pedidos
+      </h2>
+      <a href="{{ url_for('web.listing',entity='orders') }}">
+        Ver todos
+      </a>
+    </div>
+    {% if recent %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>
+                Pedido / cliente
+              </th>
+              <th>
+                Estado
+              </th>
+              <th>
+                Versión
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for o in recent %}
+              <tr>
+                <td>
+                  <strong>
+                    {{ o.name }}
+                  </strong>
+                  <small>
+                    {{ o.client }}
+                  </small>
+                </td>
+                <td>
+                  <span class="badge {{ o.status|lower }}">
+                    {{ o.status }}
+                  </span>
+                </td>
+                <td>
+                  v{{ o.version }}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty">
+        No hay pedidos registrados.
+      </div>
+    {% endif %}
+  </section>
 {% endblock %}
