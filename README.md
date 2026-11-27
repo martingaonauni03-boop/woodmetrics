@@ -2,6 +2,8 @@
 
 Administración del sistema de planificación de cortes de tableros.
 
+Aplicación: https://woodmetrics.onrender.com/
+
 ## Tecnologías
 
 Python 3.12, Flask, PostgreSQL en Supabase, HTML, CSS, JavaScript y Jinja2.
