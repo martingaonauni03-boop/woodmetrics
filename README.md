@@ -55,23 +55,6 @@ Flask valida los datos antes de guardarlos en PostgreSQL:
 
 Un pedido necesita piezas válidas para pasar a Listo. Al modificar sus piezas vuelve a Borrador y aumenta su versión. Los registros relacionados no se pueden eliminar mientras estén en uso. Las restricciones y triggers de PostgreSQL mantienen estas reglas incluso si se edita desde Supabase.
 
-## Pruebas
-
-Las pruebas usan PostgreSQL temporal con PGlite y datos ficticios, sin modificar Supabase. Requieren Node.js únicamente para el servidor de pruebas.
-
-En una terminal:
-
-```powershell
-npm install --prefix tests
-node tests/postgres_server.mjs
-```
-
-En otra terminal:
-
-```powershell
-.\.venv\Scripts\python.exe -m unittest discover -s tests -v
-```
-
 ## Configuración del servidor
 
 Entrada WSGI: `wsgi:app`.

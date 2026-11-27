@@ -2,6 +2,3 @@
 __pycache__/
 *.pyc
 .env
-.pytest_cache/
-**/node_modules/
-tests/package-lock.json
