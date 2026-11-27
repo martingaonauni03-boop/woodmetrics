@@ -90,13 +90,3 @@ gunicorn --bind 0.0.0.0:8000 --workers 1 wsgi:app
 ```
 
 Las claves y `.env` no se incluyen en Git. Las tablas tienen RLS habilitado y acceso por API reservado al backend. No se deben crear políticas públicas para usuarios anónimos.
-
-## Migración de la base anterior
-
-Con la conexión de Supabase configurada y las ocho tablas vacías:
-
-```bash
-python -m flask --app wsgi migrate-sqlite --source /ruta/woodmetrics.sqlite
-```
-
-El comando crea una copia de seguridad de SQLite, importa todos los registros en una transacción y verifica los datos tabla por tabla. Conserva los identificadores, las versiones y los hashes de contraseña. Si falla una comprobación, no se debe cambiar la configuración de la web publicada.

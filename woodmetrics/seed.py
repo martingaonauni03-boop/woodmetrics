@@ -28,6 +28,3 @@ def register_commands(app):
                 "No se pudo crear el usuario; revisa si el correo ya existe."
             ) from exc
         click.echo("Administrador creado.")
-
-    from .migration import migrate_sqlite
-    app.cli.add_command(migrate_sqlite)

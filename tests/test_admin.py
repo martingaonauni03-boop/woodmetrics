@@ -1,9 +1,5 @@
 import json
-from contextlib import closing
 import os
-from pathlib import Path
-import sqlite3
-import tempfile
 import unittest
 from urllib.request import Request, urlopen
 from woodmetrics import create_app
@@ -63,54 +59,6 @@ class AdminTest(unittest.TestCase):
         with self.app.app_context():
             for table, expected in self.fixture.items():
                 self.assertEqual(get_records(table), expected)
-
-    def legacy_database(self, path, data):
-        with closing(sqlite3.connect(path)) as connection:
-            for table, records in data.items():
-                columns = list(records[0])
-                definitions = []
-                for column in columns:
-                    value = records[0][column]
-                    if isinstance(value, int):
-                        kind = "INTEGER"
-                    elif isinstance(value, float):
-                        kind = "REAL"
-                    else:
-                        kind = "TEXT"
-                    if column == "id":
-                        kind = "INTEGER PRIMARY KEY"
-                    definitions.append(column + " " + kind)
-                connection.execute(f"CREATE TABLE {table} ({','.join(definitions)})")
-                placeholders = ','.join('?' for column in columns)
-                for record in records:
-                    connection.execute(f"INSERT INTO {table} VALUES ({placeholders})", list(record.values()))
-            connection.commit()
-
-    def test_sqlite_migration_preserves_records_and_backup(self):
-        with urlopen(Request(TEST_URL + "/__reset", data=b"{}", method="POST")):
-            pass
-        with tempfile.TemporaryDirectory() as directory:
-            source = Path(directory) / "woodmetrics.sqlite"
-            self.legacy_database(source, self.fixture)
-            result = self.app.test_cli_runner().invoke(args=["migrate-sqlite", "--source", str(source)])
-            self.assertEqual(result.exit_code, 0, result.output)
-            self.assertTrue(source.with_name(source.name + ".before-supabase").exists())
-            with self.app.app_context():
-                for table, expected in self.fixture.items():
-                    self.assertEqual(get_records(table), expected)
-
-    def test_failed_migration_does_not_leave_partial_records(self):
-        with urlopen(Request(TEST_URL + "/__reset", data=b"{}", method="POST")):
-            pass
-        self.fixture["settings"][0]["kerf"] = 25
-        with tempfile.TemporaryDirectory() as directory:
-            source = Path(directory) / "woodmetrics.sqlite"
-            self.legacy_database(source, self.fixture)
-            result = self.app.test_cli_runner().invoke(args=["migrate-sqlite", "--source", str(source)])
-            self.assertNotEqual(result.exit_code, 0)
-            with self.app.app_context():
-                for table in self.fixture:
-                    self.assertEqual(count_records(table), 0)
 
     def test_direct_database_changes_invalidate_order(self):
         self.post("/orders/1/status", {"status": "Listo"})

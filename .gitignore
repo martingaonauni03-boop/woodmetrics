@@ -1,8 +1,6 @@
-.deps/
 .venv/
 __pycache__/
 *.pyc
-instance/
 .env
 .pytest_cache/
 **/node_modules/
