@@ -2,8 +2,6 @@
 
 Administración del sistema de planificación de cortes de tableros.
 
-Aplicación: https://marting003.pythonanywhere.com/
-
 ## Tecnologías
 
 Python 3.12, Flask, PostgreSQL en Supabase, HTML, CSS, JavaScript y Jinja2.
@@ -75,6 +73,8 @@ En otra terminal:
 ## Configuración del servidor
 
 Entrada WSGI: `wsgi:app`.
+
+`render.yaml` configura el despliegue de Flask en el plan gratuito de Render. Los datos se almacenan en Supabase. Las variables de conexión se ingresan en el panel del alojamiento.
 
 | Variable | Uso |
 | --- | --- |
