@@ -2,7 +2,7 @@
 
 import math
 from werkzeug.security import generate_password_hash
-from .models import rows, db
+from .models import get_record, get_records, count_records
 
 
 def required(data, key):
@@ -33,7 +33,7 @@ def number(data, key, maximum=10000, integer=False):
 
 def reference(data, key, table):
     value = number(data, key, 2147483647, True)
-    if not rows(f"SELECT id FROM {table} WHERE id=?", (value,)):
+    if get_record(table, value) is None:
         raise ValueError("La referencia seleccionada no existe.")
     return value
 
@@ -52,8 +52,7 @@ def email(data):
 def is_last_admin(user):
     if user["role"] != "admin" or not user["active"]:
         return False
-    admins = rows("SELECT COUNT(*) n FROM users WHERE role='admin' AND active=1")
-    return admins[0]["n"] == 1
+    return count_records("users", {"role": "admin", "active": 1}) == 1
 
 
 def validate_user(data, record=None):
@@ -116,12 +115,10 @@ def validate(entity, data):
         values["width"] = number(data, "width")
         values["quantity"] = number(data, "quantity", maximum=1000, integer=True)
         values["rotate"] = int(data.get("rotate") == "1")
-        order = rows("SELECT * FROM orders WHERE id=?", (values["order_id"],))[0]
+        order = get_record("orders", values["order_id"])
         if order["status"] == "Cancelado":
             raise ValueError("No se puede modificar un pedido cancelado.")
-        formats = rows(
-            "SELECT * FROM formats WHERE type_id=? AND enabled=1", (values["type_id"],)
-        )
+        formats = get_records("formats", {"type_id": values["type_id"], "enabled": 1})
         compatible = False
         for board_format in formats:
             if piece_fits(values, board_format):
@@ -132,9 +129,3 @@ def validate(entity, data):
                 "La pieza no cabe en ningún formato compatible. Revisa las dimensiones y el permiso de giro."
             )
     return values
-
-
-def invalidate(order_id):
-    db().execute(
-        "UPDATE orders SET version=version+1,status='Borrador' WHERE id=?", (order_id,)
-    )

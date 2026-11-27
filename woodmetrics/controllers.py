@@ -1,7 +1,6 @@
 """Controladores MVC: autenticación, permisos, formularios y respuestas HTTP."""
 
 import secrets
-import sqlite3
 from functools import wraps
 from flask import (
     Blueprint,
@@ -16,8 +15,11 @@ from flask import (
     g,
 )
 from werkzeug.security import check_password_hash
-from .models import db, rows, save_record
-from .services import validate, validate_user, is_last_admin, invalidate
+from .models import (
+    get_record, get_records, count_records, get_recent_orders,
+    save_record, delete_record, IntegrityError,
+)
+from .services import validate, validate_user, is_last_admin
 
 bp = Blueprint("web", __name__)
 # Etiqueta, campos visibles y relaciones. Las tablas se seleccionan exclusivamente de esta lista.
@@ -92,11 +94,9 @@ ADMIN_ONLY = {"categories", "board_types", "formats", "settings", "users"}
 def security():
     g.user = None
     if session.get("user_id"):
-        found = rows(
-            "SELECT id,name,email,role FROM users WHERE id=? AND active=1",
-            (session["user_id"],),
-        )
-        g.user = found[0] if found else None
+        user = get_record("users", session["user_id"])
+        if user and user["active"]:
+            g.user = user
     if "csrf" not in session:
         session["csrf"] = secrets.token_hex(32)
     if request.method == "POST" and not secrets.compare_digest(
@@ -140,10 +140,7 @@ def check_entity(entity):
 @bp.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
-        user = rows(
-            "SELECT * FROM users WHERE email=?",
-            (request.form.get("email", "").strip().lower(),),
-        )
+        user = get_records("users", {"email": request.form.get("email", "").strip().lower()}, limit=1)
         if (
             user
             and user[0]["active"]
@@ -170,11 +167,8 @@ def logout():
 def dashboard():
     counts = {}
     for table in ("clients", "orders", "board_types", "formats", "pieces"):
-        result = rows(f"SELECT COUNT(*) n FROM {table}")
-        counts[table] = result[0]["n"]
-    recent = rows(
-        "SELECT o.*,c.name client FROM orders o JOIN clients c ON c.id=o.client_id ORDER BY o.id DESC LIMIT 5"
-    )
+        counts[table] = count_records(table)
+    recent = get_recent_orders()
     return render_template("dashboard.html", counts=counts, recent=recent)
 
 
@@ -182,7 +176,7 @@ def dashboard():
 @login_required
 def listing(entity):
     check_entity(entity)
-    records = rows(f"SELECT * FROM {entity} ORDER BY id DESC")
+    records = get_records(entity, order="id.desc")
     fields = []
     for field in ENTITIES[entity][1]:
         key = field[0]
@@ -196,7 +190,7 @@ def listing(entity):
     for key, label, kind in fields:
         if kind in ENTITIES:
             names = {}
-            for record in rows(f"SELECT id,name FROM {kind}"):
+            for record in get_records(kind, columns="id,name"):
                 names[record["id"]] = record["name"]
             lookups[kind] = names
     return render_template(
@@ -216,10 +210,9 @@ def edit(entity, record_id=None):
     check_entity(entity)
     record = {"active": 1, "enabled": 1}
     if record_id:
-        found = rows(f"SELECT * FROM {entity} WHERE id=?", (record_id,))
-        if not found:
+        record = get_record(entity, record_id)
+        if record is None:
             abort(404)
-        record = dict(found[0])
     if request.method == "POST":
         try:
             if entity == "users":
@@ -232,43 +225,25 @@ def edit(entity, record_id=None):
             if entity == "orders" and not record_id:
                 values["user_id"] = g.user["id"]
             if entity == "pieces" and record_id:
-                original_order = rows(
-                    "SELECT status FROM orders WHERE id=?", (record["order_id"],)
-                )[0]
+                original_order = get_record("orders", record["order_id"])
                 if original_order["status"] == "Cancelado":
                     raise ValueError(
                         "No se puede modificar un pedido cancelado. Primero vuelve el pedido a Borrador."
                     )
             if entity in ("formats", "pieces"):
                 category = request.form.get("category_id", "")
-                if not rows(
-                    "SELECT id FROM board_types WHERE id=? AND category_id=?",
-                    (values["type_id"], category),
-                ):
+                if not get_records("board_types", {"id": values["type_id"], "category_id": category}, limit=1):
                     raise ValueError(
                         "El tipo de tablero no pertenece a la categoría seleccionada."
                     )
-            with db():
-                save_record(entity, values, record_id)
-                if entity == "orders" and record_id:
-                    invalidate(record_id)
-                if entity == "pieces":
-                    invalidate(values["order_id"])
-                    if record_id and record["order_id"] != values["order_id"]:
-                        invalidate(record["order_id"])
-                # Cambios en datos que alimentan el core requieren revisar los pedidos listos.
-                if record_id and entity in ("settings", "formats", "board_types"):
-                    db().execute(
-                        "UPDATE orders SET status='Borrador',version=version+1 WHERE status='Listo'"
-                    )
+            if entity == "orders" and record_id:
+                values["status"] = "Borrador"
+                values["version"] = record["version"] + 1
+            save_record(entity, values, record_id)
             flash("Registro guardado correctamente.", "success")
             return redirect(url_for("web.listing", entity=entity))
-        except (ValueError, sqlite3.IntegrityError) as exc:
-            if isinstance(exc, ValueError):
-                message = str(exc)
-            else:
-                message = "No se pudo guardar: hay un valor duplicado o una relación inválida."
-            flash(message, "error")
+        except (ValueError, IntegrityError) as exc:
+            flash(str(exc), "error")
             record = dict(request.form)
             for key in ("active", "enabled", "rotate"):
                 record.setdefault(key, 0)
@@ -277,15 +252,13 @@ def edit(entity, record_id=None):
         and record.get("type_id")
         and not record.get("category_id")
     ):
-        match = rows(
-            "SELECT category_id FROM board_types WHERE id=?", (record["type_id"],)
-        )
+        match = get_record("board_types", record["type_id"])
         if match:
-            record["category_id"] = match[0]["category_id"]
+            record["category_id"] = match["category_id"]
     options = {}
     for key, label, kind in ENTITIES[entity][1]:
         if kind in ENTITIES:
-            options[kind] = rows(f"SELECT * FROM {kind} ORDER BY name")
+            options[kind] = get_records(kind, order="name.asc")
     return render_template(
         "form.html",
         entity=entity,
@@ -301,51 +274,40 @@ def edit(entity, record_id=None):
 @login_required
 def delete(entity, record_id):
     check_entity(entity)
-    record = rows(f"SELECT * FROM {entity} WHERE id=?", (record_id,))
-    if not record:
+    record = get_record(entity, record_id)
+    if record is None:
         abort(404)
     if entity == "users" and record_id == g.user["id"]:
         flash("No puedes eliminar tu propia cuenta.", "error")
-    elif entity == "users" and is_last_admin(record[0]):
+    elif entity == "users" and is_last_admin(record):
         flash("Debe existir al menos un administrador.", "error")
     elif (
         entity == "pieces"
-        and rows("SELECT status FROM orders WHERE id=?", (record[0]["order_id"],))[0][
-            "status"
-        ]
+        and get_record("orders", record["order_id"])["status"]
         == "Cancelado"
     ):
         flash("No se puede modificar un pedido cancelado.", "error")
     else:
         try:
-            with db():
-                db().execute(f"DELETE FROM {entity} WHERE id=?", (record_id,))
-                if entity == "pieces":
-                    invalidate(record[0]["order_id"])
-                if entity == "formats":
-                    db().execute(
-                        "UPDATE orders SET status='Borrador',version=version+1 WHERE status='Listo'"
-                    )
+            delete_record(entity, record_id)
             flash("Registro eliminado.", "success")
-        except sqlite3.IntegrityError:
-            flash(
-                "No se puede eliminar: otros registros dependen de este dato.", "error"
-            )
+        except IntegrityError as exc:
+            flash(str(exc), "error")
     return redirect(url_for("web.listing", entity=entity))
 
 
 @bp.post("/orders/<int:record_id>/status")
 @login_required
 def status(record_id):
-    found = rows("SELECT * FROM orders WHERE id=?", (record_id,))
-    if not found:
+    found = get_record("orders", record_id)
+    if found is None:
         abort(404)
     state = request.form.get("status")
     try:
         if state not in ("Borrador", "Listo", "Cancelado"):
             raise ValueError("Estado inválido.")
         if state == "Listo":
-            pieces = rows("SELECT * FROM pieces WHERE order_id=?", (record_id,))
+            pieces = get_records("pieces", {"order_id": record_id})
             if not pieces:
                 raise ValueError("Agrega al menos una pieza antes de marcar Listo.")
             for piece in pieces:
@@ -353,10 +315,9 @@ def status(record_id):
                 for key in piece.keys():
                     data[key] = str(piece[key])
                 validate("pieces", data)
-        with db():
-            db().execute("UPDATE orders SET status=? WHERE id=?", (state, record_id))
+        save_record("orders", {"status": state}, record_id)
         flash("Estado actualizado.", "success")
-    except ValueError as exc:
+    except (ValueError, IntegrityError) as exc:
         flash(str(exc), "error")
     return redirect(url_for("web.listing", entity="orders"))
 
@@ -365,10 +326,7 @@ def status(record_id):
 @login_required
 def board_types():
     category_id = request.args.get("category_id")
-    types = rows(
-        "SELECT * FROM board_types WHERE category_id=? ORDER BY name",
-        (category_id,),
-    )
+    types = get_records("board_types", {"category_id": category_id}, order="name.asc")
     result = []
     for board_type in types:
         name = f"{board_type['name']} · {board_type['thickness']:g} mm · {board_type['finish']}"
@@ -378,12 +336,13 @@ def board_types():
 
 @bp.get("/health")
 def health():
-    db().execute("SELECT 1")
+    count_records("categories")
     return {"status": "ok"}
 
 
 @bp.app_errorhandler(400)
 @bp.app_errorhandler(403)
 @bp.app_errorhandler(404)
+@bp.app_errorhandler(503)
 def error_page(error):
     return render_template("error.html", error=error), error.code

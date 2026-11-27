@@ -1,44 +1,43 @@
+import json
+from contextlib import closing
+import os
+from pathlib import Path
+import sqlite3
 import tempfile
 import unittest
-from pathlib import Path
-from werkzeug.security import generate_password_hash
+from urllib.request import Request, urlopen
 from woodmetrics import create_app
-from woodmetrics.models import db, rows
+from woodmetrics.models import SupabaseDatabase, IntegrityError, count_records, get_record, get_records
 from woodmetrics.controllers import ENTITIES
+from fixtures import sample_data
+
+
+TEST_URL = os.environ.get("TEST_DATABASE_URL", "http://127.0.0.1:54329")
+
+
+class TestDatabase(SupabaseDatabase):
+    def __init__(self):
+        self.url = TEST_URL + "/rest/v1/"
+        self.key = "test-only"
 
 
 class AdminTest(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
+        with urlopen(Request(TEST_URL + "/__reset", data=b"{}", method="POST")) as response:
+            self.assertEqual(response.status, 200)
+        database = TestDatabase()
+        self.fixture = sample_data()
+        database.request("POST", "rpc/woodmetrics_import", data={"p_data": self.fixture})
         self.app = create_app(
             {
                 "TESTING": True,
                 "SECRET_KEY": "test-only",
-                "DATABASE": str(Path(self.tmp.name) / "test.sqlite"),
+                "DATABASE_FACTORY": TestDatabase,
             }
         )
-        with self.app.app_context():
-            with db():
-                db().execute(
-                    "INSERT INTO users(name,email,password,role) VALUES (?,?,?,?)",
-                    (
-                        "Admin",
-                        "admin@example.com",
-                        generate_password_hash("test-password"),
-                        "admin",
-                    ),
-                )
-                db().execute(
-                    "INSERT INTO users(name,email,password,role) VALUES ('Operador','op@example.com',?,'operador')",
-                    (generate_password_hash("test-password"),),
-                )
-        self.app.test_cli_runner().invoke(args=["seed-demo"])
         self.client = self.app.test_client()
         self.client.get("/login")
         self.post("/login", {"email": "admin@example.com", "password": "test-password"})
-
-    def tearDown(self):
-        self.tmp.cleanup()
 
     def post(self, path, data):
         with self.client.session_transaction() as session:
@@ -49,7 +48,101 @@ class AdminTest(unittest.TestCase):
 
     def count(self, table):
         with self.app.app_context():
-            return rows(f"SELECT COUNT(*) n FROM {table}")[0]["n"]
+            return count_records(table)
+
+    def sql(self, statement):
+        request = Request(
+            TEST_URL + "/__sql",
+            data=json.dumps({"sql": statement}).encode(),
+            headers={"Content-Type": "application/json"},
+        )
+        with urlopen(request) as response:
+            return json.load(response)
+
+    def test_import_preserves_all_records(self):
+        with self.app.app_context():
+            for table, expected in self.fixture.items():
+                self.assertEqual(get_records(table), expected)
+
+    def legacy_database(self, path, data):
+        with closing(sqlite3.connect(path)) as connection:
+            for table, records in data.items():
+                columns = list(records[0])
+                definitions = []
+                for column in columns:
+                    value = records[0][column]
+                    if isinstance(value, int):
+                        kind = "INTEGER"
+                    elif isinstance(value, float):
+                        kind = "REAL"
+                    else:
+                        kind = "TEXT"
+                    if column == "id":
+                        kind = "INTEGER PRIMARY KEY"
+                    definitions.append(column + " " + kind)
+                connection.execute(f"CREATE TABLE {table} ({','.join(definitions)})")
+                placeholders = ','.join('?' for column in columns)
+                for record in records:
+                    connection.execute(f"INSERT INTO {table} VALUES ({placeholders})", list(record.values()))
+            connection.commit()
+
+    def test_sqlite_migration_preserves_records_and_backup(self):
+        with urlopen(Request(TEST_URL + "/__reset", data=b"{}", method="POST")):
+            pass
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "woodmetrics.sqlite"
+            self.legacy_database(source, self.fixture)
+            result = self.app.test_cli_runner().invoke(args=["migrate-sqlite", "--source", str(source)])
+            self.assertEqual(result.exit_code, 0, result.output)
+            self.assertTrue(source.with_name(source.name + ".before-supabase").exists())
+            with self.app.app_context():
+                for table, expected in self.fixture.items():
+                    self.assertEqual(get_records(table), expected)
+
+    def test_failed_migration_does_not_leave_partial_records(self):
+        with urlopen(Request(TEST_URL + "/__reset", data=b"{}", method="POST")):
+            pass
+        self.fixture["settings"][0]["kerf"] = 25
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "woodmetrics.sqlite"
+            self.legacy_database(source, self.fixture)
+            result = self.app.test_cli_runner().invoke(args=["migrate-sqlite", "--source", str(source)])
+            self.assertNotEqual(result.exit_code, 0)
+            with self.app.app_context():
+                for table in self.fixture:
+                    self.assertEqual(count_records(table), 0)
+
+    def test_direct_database_changes_invalidate_order(self):
+        self.post("/orders/1/status", {"status": "Listo"})
+        database = TestDatabase()
+        database.request("PATCH", "pieces", {"id": "eq.1"}, {"quantity": 6})
+        with self.app.app_context():
+            order = get_record("orders", 1)
+            self.assertEqual(order["status"], "Borrador")
+            self.assertEqual(order["version"], 2)
+
+    def test_database_rejects_invalid_kerf_without_flask(self):
+        database = TestDatabase()
+        with self.assertRaises(IntegrityError):
+            database.request("POST", "settings", data={"name": "Inválida", "kerf": 25, "min_length": 200, "min_width": 100})
+        self.assertEqual(self.count("settings"), 1)
+
+    def test_database_protects_last_admin(self):
+        with self.assertRaisesRegex(IntegrityError, "al menos un administrador"):
+            TestDatabase().request("DELETE", "users", {"id": "eq.1"})
+
+    def test_tables_are_private(self):
+        tables = self.sql("SELECT relname, relrowsecurity FROM pg_class JOIN pg_namespace n ON n.oid = relnamespace WHERE n.nspname = 'public' AND relkind = 'r'")
+        self.assertEqual(len(tables), 8)
+        self.assertTrue(all(table["relrowsecurity"] for table in tables))
+        for role in ("anon", "authenticated"):
+            result = self.sql(f"SELECT has_table_privilege('{role}', 'public.users', 'SELECT') AS allowed")
+            self.assertFalse(result[0]["allowed"])
+
+    def test_records_are_not_limited_to_one_api_page(self):
+        self.sql("INSERT INTO public.categories(name) SELECT 'Prueba ' || n FROM generate_series(1, 1005) AS n")
+        with self.app.app_context():
+            self.assertEqual(len(get_records("categories")), 1007)
 
     def test_all_pages_and_forms_render(self):
         self.assertEqual(self.client.get("/").status_code, 200)
@@ -113,7 +206,7 @@ class AdminTest(unittest.TestCase):
         self.assertEqual(self.count("pieces"), 2)
         with self.app.app_context():
             self.assertEqual(
-                rows("SELECT version FROM orders WHERE id=1")[0]["version"], 2
+                get_record("orders", 1)["version"], 2
             )
 
     def test_order_state_and_invalidation(self):
@@ -132,7 +225,7 @@ class AdminTest(unittest.TestCase):
             },
         )
         with self.app.app_context():
-            order = rows("SELECT * FROM orders WHERE id=1")[0]
+            order = get_record("orders", 1)
             self.assertEqual(order["status"], "Borrador")
             self.assertEqual(order["version"], 2)
 
@@ -178,7 +271,7 @@ class AdminTest(unittest.TestCase):
         )
         with self.app.app_context():
             self.assertNotEqual(
-                rows("SELECT password FROM users WHERE email='new@example.com'")[0][
+                get_records("users", {"email": "new@example.com"})[0][
                     "password"
                 ],
                 "strong-password",
@@ -212,7 +305,7 @@ class AdminTest(unittest.TestCase):
         self.assertIn("al menos un administrador", result.text)
         with self.app.app_context():
             self.assertEqual(
-                rows("SELECT active FROM users WHERE id=1")[0]["active"], 1
+                get_record("users", 1)["active"], 1
             )
 
     def test_disabled_format_cannot_feed_core(self):
