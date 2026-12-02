@@ -24,7 +24,7 @@ from .models import (
 )
 from .services import validate, validate_user, is_last_admin, PRODUCT_KINDS
 from .cutting import calculate_plan, totals
-from .planning import plan_source, current_plan, weekly_statistics, waste_trend
+from .planning import plan_source, live_plan, weekly_statistics, waste_trend
 
 bp = Blueprint("web", __name__)
 # Etiqueta, campos visibles y relaciones. Las tablas se seleccionan exclusivamente de esta lista.
@@ -229,9 +229,9 @@ def order_plan(record_id):
             flash(str(error), 'error')
     saved = get_records('cutting_plans', {'order_id': record_id}, limit=1)
     plan = saved[0] if saved else None
-    valid = current_plan(order, plan, source)
+    result = live_plan(order, plan, source)
     return render_template('plan.html', title='Plan de corte', order=order, source=source,
-                           result=plan['result'] if valid else None,
+                           result=result,
                            products={p['id']: p for p in source['products']},
                            materials={t['id']: t for t in source['materials']})
 

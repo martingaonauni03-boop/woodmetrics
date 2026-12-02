@@ -3,7 +3,7 @@
 from datetime import datetime, date, timezone, timedelta
 from math import ceil
 from .models import get_records
-from .cutting import totals
+from .cutting import totals, calculate_plan
 
 
 def plan_source(order, catalog=None):
@@ -27,6 +27,22 @@ def current_plan(order, plan, source):
                 and plan['result'].get('source') == source)
 
 
+def live_plan(order, plan, source):
+    """Recalcula un plan existente si cambiaron sus datos, sin escribir desde una consulta."""
+    if not plan or order['status'] == 'Cancelado':
+        return None
+    if current_plan(order, plan, source):
+        return plan['result']
+    if any(not piece.get('product_id') for piece in source['pieces']):
+        return None
+    try:
+        result = calculate_plan(source['pieces'], source['formats'], source['settings'])
+    except ValueError:
+        return None
+    result['source'] = source
+    return result
+
+
 def period_statistics(start, end, orders, plans, catalog):
     """Porcentaje ponderado: suma de desperdicio / suma de material utilizado."""
     groups = {}
@@ -44,10 +60,10 @@ def period_statistics(start, end, orders, plans, catalog):
             continue
         plan = plans.get(order['id'])
         source = plan_source(order, catalog)
-        if not current_plan(order, plan, source):
+        result = live_plan(order, plan, source)
+        if result is None:
             pending += 1
             continue
-        result = plan['result']
         valid_orders.add(order['id'])
         baseline_area += result['baseline']['input_area']
         products = {p['id']: p for p in source['products']}

@@ -68,7 +68,7 @@ En Pedidos, abrir «Despiece y cortes», agregar los productos y registrar cada 
 
 El cálculo agrupa por producto y material. Compara el orden de ingreso con ordenaciones por área y dimensiones, separa espacios mediante cortes guillotina y considera el ancho de sierra. Selecciona una distribución con menor área de planchas; en caso de empate, menor desperdicio. Es una heurística y no garantiza el óptimo global. No genera automáticamente las dimensiones constructivas de un mueble.
 
-Área de entrada = área de piezas + sobrante reutilizable + recortes + pérdida de sierra. Desperdicio = recortes + pérdida de sierra. El porcentaje semanal usa la suma del desperdicio dividida por la suma del área de entrada, no el promedio de porcentajes. Los resultados son estimaciones de planificación y no mediciones de producción. Se agrupan por semana de creación del pedido (lunes a domingo, hora de Ecuador) y solo cuentan planes vigentes de pedidos no cancelados.
+Área de entrada = área de piezas + sobrante reutilizable + recortes + pérdida de sierra. Desperdicio = recortes + pérdida de sierra. El porcentaje semanal usa la suma del desperdicio dividida por la suma del área de entrada, no el promedio de porcentajes. Los resultados son estimaciones de planificación y no mediciones de producción. Se agrupan por semana de creación del pedido (lunes a domingo, hora de Ecuador) y solo cuentan pedidos no cancelados con un plan calculable. Si cambia el despiece de un pedido que ya tenía plan, la consulta recalcula la estimación con sus datos actuales; no modifica registros al consultar. La gráfica y el informe reflejan estos cambios al recargar.
 
 ## Configuración del servidor
 
