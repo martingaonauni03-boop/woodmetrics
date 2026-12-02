@@ -9,7 +9,7 @@
     </a>
   </div>
   <div class="metrics">
-    {% for key,label in [('orders','Pedidos'),('clients','Clientes'),('board_types','Tipos de tablero'),('formats','Formatos')] %}
+    {% for key,label in [('orders','Pedidos'),('clients','Clientes'),('board_types','Materiales'),('formats','Formatos de plancha')] %}
       <a class="metric" href="{{ url_for('web.listing',entity=key) if g.user.role=='admin' or key not in admin_only else '#' }}">
         <span>
           {{ label }}
@@ -40,10 +40,10 @@
                 Pedido / cliente
               </th>
               <th>
-                Estado
+                Fecha
               </th>
               <th>
-                Versión
+                N.º de pedido
               </th>
             </tr>
           </thead>
@@ -59,12 +59,10 @@
                   </small>
                 </td>
                 <td>
-                  <span class="badge {{ o.status|lower }}">
-                    {{ o.status }}
-                  </span>
+                  {{ o.created_at|short_date }}
                 </td>
                 <td>
-                  v{{ o.version }}
+                  <a href="{{ url_for('web.order_plan',record_id=o.id) }}">#{{ o.id }}</a>
                 </td>
               </tr>
             {% endfor %}

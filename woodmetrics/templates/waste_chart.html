@@ -4,7 +4,7 @@
     {% set latest=trend.points[-1] %}
     {% set previous=trend.points[-2] %}
     <div class="chart-summary">
-      <div><span class="muted">Esta semana</span><strong>{{ ('%.2f'|format(latest.percent)) ~ '%' if latest.percent is not none else 'Sin datos' }}</strong></div>
+      <div><span class="muted">Esta semana</span><strong>{{ ((latest.percent)|num) ~ '%' if latest.percent is not none else 'Sin datos' }}</strong></div>
       {% if latest.percent is not none and previous.percent is not none %}
         <span class="trend-chip {{ 'trend-up' if latest.percent>previous.percent else 'trend-down' }}">
           {{ '↑ Más' if latest.percent>previous.percent else ('↓ Menos' if latest.percent<previous.percent else '= Igual') }} desperdicio
@@ -18,7 +18,7 @@
       </linearGradient></defs>
       {% for tick in trend.ticks %}
         <line x1="40" x2="355" y1="{{ tick.y }}" y2="{{ tick.y }}" class="chart-grid"/>
-        <text x="32" y="{{ tick.y+4 }}" text-anchor="end">{{ '%g'|format(tick.value) }}%</text>
+        <text x="32" y="{{ tick.y+4 }}" text-anchor="end">{{ tick.value|num }}%</text>
       {% endfor %}
       {% for segment in trend.segments %}
         <polygon points="{{ segment.start_x }},190 {{ segment.line }} {{ segment.end_x }},190" class="chart-area"/>
@@ -27,8 +27,8 @@
       {% for point in trend.points %}
         {% if point.percent is not none %}
           {% if loop.last %}<circle cx="{{ point.x }}" cy="{{ point.y }}" r="9" class="chart-halo"/>{% endif %}
-          <circle cx="{{ point.x }}" cy="{{ point.y }}" r="4" class="chart-point"><title>Semana del {{ point.label }}: {{ '%.2f'|format(point.percent) }}%</title></circle>
-          <text x="{{ point.x }}" y="{{ point.y-12 }}" text-anchor="middle" class="chart-value">{{ '%.1f'|format(point.percent) }}%</text>
+          <circle cx="{{ point.x }}" cy="{{ point.y }}" r="4" class="chart-point"><title>Semana del {{ point.label }}: {{ (point.percent)|num }}%</title></circle>
+          <text x="{{ point.x }}" y="{{ point.y-12 }}" text-anchor="middle" class="chart-value">{{ (point.percent)|num }}%</text>
         {% endif %}
         <text x="{{ point.x }}" y="214" text-anchor="middle">{{ point.label }}</text>
       {% endfor %}

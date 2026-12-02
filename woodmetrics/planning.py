@@ -85,7 +85,7 @@ def period_statistics(start, end, orders, plans, catalog):
     for kind, group in sorted(groups.items()):
         rows.append({'kind': kind, 'orders': len(group['orders']), **totals(group['boards'])})
     return {
-        'rows': rows, 'totals': totals(all_boards), 'pending': pending,
+        'rows': sorted(rows, key=lambda row: row['waste_area'], reverse=True), 'totals': totals(all_boards), 'pending': pending,
         'orders': len(valid_orders), 'baseline_area': baseline_area,
         'order_rows': sorted(order_rows, key=lambda row: row['waste_area'], reverse=True),
     }
@@ -111,6 +111,8 @@ def weekly_statistics(week):
         'end': (start + timedelta(days=6)).strftime('%d/%m/%Y'),
         'previous_start': (start - timedelta(days=7)).strftime('%d/%m/%Y'),
         'previous_end': (start - timedelta(days=1)).strftime('%d/%m/%Y'),
+        'previous_week': (start-timedelta(days=7)).strftime('%G-W%V'),
+        'next_week': (start+timedelta(days=7)).strftime('%G-W%V'),
     }
 
 

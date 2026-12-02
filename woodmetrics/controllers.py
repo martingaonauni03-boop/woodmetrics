@@ -24,6 +24,7 @@ from .models import (
 )
 from .services import validate, validate_user, is_last_admin, PRODUCT_KINDS
 from .cutting import calculate_plan, totals
+from .presentation import number_label
 from .planning import plan_source, live_plan, weekly_statistics, waste_trend
 
 bp = Blueprint("web", __name__)
@@ -31,18 +32,18 @@ bp = Blueprint("web", __name__)
 ENTITIES = {
     "categories": ("Categorías", [("name", "Nombre", "text")]),
     "board_types": (
-        "Tipos de tablero",
+        "Materiales",
         [
             ("category_id", "Categoría", "categories"),
-            ("name", "Material / nombre", "text"),
-            ("thickness", "Espesor (mm)", "number"),
+            ("name", "Nombre del material", "text"),
+            ("thickness", "Grosor (mm)", "number"),
             ("finish", "Acabado", "text"),
         ],
     ),
     "formats": (
-        "Formatos",
+        "Formatos de plancha",
         [
-            ("name", "Código de formato", "text"),
+            ("name", "Nombre o código de plancha", "text"),
             ("category_id", "Categoría", "categories"),
             ("type_id", "Tipo de tablero", "board_types"),
             ("length", "Largo (mm)", "number"),
@@ -52,10 +53,10 @@ ENTITIES = {
     ),
     "clients": ("Clientes", [("name", "Nombre", "text"), ("email", "Correo", "email")]),
     "settings": (
-        "Configuraciones",
+        "Ajustes de corte",
         [
             ("name", "Nombre", "text"),
-            ("kerf", "Ancho de sierra (mm)", "number"),
+            ("kerf", "Madera que consume cada corte (mm)", "number"),
             ("min_length", "Largo mínimo reutilizable (mm)", "number"),
             ("min_width", "Ancho mínimo reutilizable (mm)", "number"),
         ],
@@ -65,12 +66,12 @@ ENTITIES = {
         [
             ("name", "Referencia del pedido", "text"),
             ("client_id", "Cliente", "clients"),
-            ("setting_id", "Configuración", "settings"),
+            ("setting_id", "Ajustes de corte", "settings"),
         ],
     ),
     "products": (
         "Productos",
-        [('order_id', 'Pedido', 'orders'), ('name', 'Producto / referencia', 'text'),
+        [('order_id', 'Pedido', 'orders'), ('name', 'Nombre del producto', 'text'),
          ('kind', 'Tipo de producto', 'product_kind')],
     ),
     "pieces": (
@@ -78,7 +79,7 @@ ENTITIES = {
         [
             ("order_id", "Pedido", "orders"),
             ('product_id', 'Producto', 'products'),
-            ("name", "Nombre de pieza", "text"),
+            ("name", "Parte del mueble (tapa, pata, lateral…)", "text"),
             ("category_id", "Categoría", "categories"),
             ("type_id", "Tipo de tablero", "board_types"),
             ("length", "Largo (mm)", "number"),
@@ -99,6 +100,19 @@ ENTITIES = {
     ),
 }
 ADMIN_ONLY = {"categories", "board_types", "formats", "settings", "users"}
+FORM_DESCRIPTIONS = {
+    'board_types': 'Elige la madera o tablero e indica su grosor y acabado.',
+    'formats': 'Registra las medidas de la plancha completa de la que saldrán las piezas.',
+    'settings': 'Define lo que consume la sierra y el tamaño mínimo de los sobrantes que guardarás.',
+    'orders': 'Identifica el trabajo y el cliente. Después podrás agregar productos y sus piezas.',
+    'products': 'Indica qué vas a fabricar: una mesa, una puerta, un cajón u otro producto.',
+    'pieces': 'Cada pieza es una parte del producto. Las medidas se ingresan en milímetros: 1000 mm = 1 metro.',
+}
+FIELD_HINTS = {
+    'rotate': 'Permite girar la pieza para acomodarla mejor. Desmárcalo si debe respetar el sentido de la madera.',
+    'min_length': 'Junto con el ancho mínimo, determina qué sobrantes se pueden volver a usar.',
+    'kerf': 'Es el grosor de la ranura que deja la sierra; se descuenta al distribuir las piezas.',
+}
 
 
 @bp.before_request
@@ -338,6 +352,8 @@ def edit(entity, record_id=None):
         options=options,
         editing=bool(record_id),
         product_kinds=PRODUCT_KINDS,
+        description=FORM_DESCRIPTIONS.get(entity, ''),
+        field_hints=FIELD_HINTS,
     )
 
 
@@ -400,7 +416,7 @@ def board_types():
     types = get_records("board_types", {"category_id": category_id}, order="name.asc")
     result = []
     for board_type in types:
-        name = f"{board_type['name']} · {board_type['thickness']:g} mm · {board_type['finish']}"
+        name = f"{board_type['name']} · {number_label(board_type['thickness'])} mm · {board_type['finish']}"
         result.append({"id": board_type["id"], "name": name})
     return jsonify(result)
 

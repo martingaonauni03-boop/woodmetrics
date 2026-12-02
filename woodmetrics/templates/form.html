@@ -6,12 +6,13 @@
   <div class="heading">
     <div>
       <h1>
-        {{ title }} · {{ 'Editar' if editing else 'Nuevo registro' }}
+        {{ title }} · {{ 'Editar' if editing else 'Agregar' }}
       </h1>
     </div>
   </div>
   <div class="form-layout">
     <section class="panel form-panel">
+      {% if description %}<p class="form-description">{{ description }}</p>{% endif %}
       <form method="post">
         <input type="hidden" name="csrf" value="{{ session.csrf }}">
         <div class="form-grid">
@@ -38,7 +39,7 @@
                     >
                       {{ option.name }}
                       {% if kind=='board_types' %}
-                        · {{ option.thickness }} mm · {{ option.finish }}
+                        · {{ option.thickness|num }} mm · {{ option.finish }}
                       {% endif %}
                     </option>
                   {% endfor %}
@@ -68,7 +69,7 @@
                   name="{{ key }}"
                   type="{{ kind }}"
                   {% if kind != 'password' %}
-                    value="{{ record.get(key, '') }}"
+                    value="{{ record.get(key, '')|input_num if kind=='number' else record.get(key, '') }}"
                   {% endif %}
                   {% if kind == 'number' %}
                     min="{{ '1' if key == 'quantity' else '0.001' }}"
@@ -90,6 +91,7 @@
                   Déjala vacía para conservar la contraseña actual.
                 </small>
               {% endif %}
+              {% if key in field_hints %}<small>{{ field_hints[key] }}</small>{% endif %}
             </div>
           {% endfor %}
         </div>

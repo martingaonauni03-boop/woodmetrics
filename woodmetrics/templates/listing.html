@@ -10,7 +10,7 @@
       </p>
     </div>
     <a class="button" href="{{ url_for('web.edit',entity=entity) }}">
-      + Crear registro
+      + Agregar
     </a>
   </div>
   <section class="panel">
@@ -37,7 +37,7 @@
               {% endfor %}
               {% if entity=='orders' %}
                 <th>
-                  Estado / versión
+                  Estado del pedido
                 </th>
               {% endif %}
               <th>
@@ -55,7 +55,7 @@
                     {% elif kind=='checkbox' %}
                       {{ 'Sí' if r[key] else 'No' }}
                     {% else %}
-                      {{ r[key] }}
+                      {{ r[key]|num if kind=='number' else r[key] }}
                     {% endif %}
                   </td>
                 {% endfor %}
@@ -64,9 +64,6 @@
                     <span class="badge {{ r.status|lower }}">
                       {{ r.status }}
                     </span>
-                    <small>
-                      v{{ r.version }}
-                    </small>
                     <form class="status-form" method="post" action="{{ url_for('web.status',record_id=r.id) }}">
                       <input type="hidden" name="csrf" value="{{ session.csrf }}">
                       <label class="sr-only" for="status-{{ r.id }}">
@@ -88,7 +85,7 @@
                 <td>
                   <div class="actions">
                     {% if entity=='orders' %}
-                      <a href="{{ url_for('web.order_plan',record_id=r.id) }}">Despiece y cortes</a>
+                      <a href="{{ url_for('web.order_plan',record_id=r.id) }}">Piezas y cortes</a>
                     {% endif %}
                     <a href="{{ url_for('web.edit',entity=entity,record_id=r.id) }}">
                       Editar

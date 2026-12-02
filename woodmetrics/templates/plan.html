@@ -2,7 +2,7 @@
 {% block content %}
 <a class="back" href="{{ url_for('web.listing',entity='orders') }}">← Pedidos</a>
 <div class="heading">
-  <h1>{{ order.name }} · Despiece y cortes</h1>
+  <h1>{{ order.name }} · Piezas y cortes</h1>
   <form method="post">
     <input type="hidden" name="csrf" value="{{ session.csrf }}">
     <button class="button" {{ 'disabled' if order.status=='Cancelado' }}>Calcular plan</button>
@@ -16,13 +16,13 @@
     </div>
   </div>
   <div class="table-wrap"><table>
-    <thead><tr><th>Producto</th><th>Componente</th><th>Material / espesor</th><th>Medidas (mm)</th><th>Cantidad</th><th></th></tr></thead>
+    <thead><tr><th>Producto</th><th>Componente</th><th>Material / grosor</th><th>Medidas (mm)</th><th>Cantidad</th><th></th></tr></thead>
     <tbody>{% for piece in source.pieces %}
       <tr>
         <td>{{ products[piece.product_id].name if piece.product_id in products else 'Sin producto asignado' }}</td>
         <td>{{ piece.name }}</td>
-        <td>{{ materials[piece.type_id].name }} · {{ materials[piece.type_id].thickness }} mm</td>
-        <td>{{ piece.length }} × {{ piece.width }}</td><td>{{ piece.quantity }}</td>
+        <td>{{ materials[piece.type_id].name }} · {{ materials[piece.type_id].thickness|num }} mm</td>
+        <td>{{ piece.length|num }} × {{ piece.width|num }}</td><td>{{ piece.quantity }}</td>
         <td><a href="{{ url_for('web.edit',entity='pieces',record_id=piece.id) }}">Editar</a></td>
       </tr>
     {% else %}<tr><td colspan="6">Agrega los productos y las piezas de este pedido.</td></tr>{% endfor %}</tbody>
@@ -34,40 +34,40 @@
 {% if result %}
 <section class="panel report-panel">
   <h2>Comparación del plan</h2>
-  <p>Orden de ingreso frente a distribución mejorada por cortes rectos guillotina.</p>
+  <p>Compara la madera necesaria antes y después de ordenar mejor las piezas.</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Distribución</th><th>Planchas</th><th>Material (m²)</th><th>Sobrante reutilizable (m²)</th><th>Desperdicio (m²)</th><th>Desperdicio (%)</th></tr></thead>
     <tbody>{% for key,label in [('baseline','Orden de ingreso'),('improved','Distribución mejorada')] %}
       {% set item=result[key] %}<tr><td>{{ label }}</td><td>{{ item.board_count }}</td>
-        <td>{{ '%.3f'|format(item.input_area/1000000) }}</td>
-        <td>{{ '%.3f'|format(item.reusable_area/1000000) }}</td>
-        <td>{{ '%.3f'|format(item.waste_area/1000000) }}</td>
-        <td>{{ '%.2f'|format(item.waste_percent) }}%</td></tr>
+        <td>{{ (item.input_area/1000000)|num }}</td>
+        <td>{{ (item.reusable_area/1000000)|num }}</td>
+        <td>{{ (item.waste_area/1000000)|num }}</td>
+        <td>{{ (item.waste_percent)|num }}%</td></tr>
     {% endfor %}</tbody>
   </table></div>
-  <p class="muted">Estimación del plan. Desperdicio = recortes no reutilizables + pérdida de sierra. La distribución mejorada es una aproximación, no garantiza el mínimo absoluto.</p>
+  <p class="muted">El desperdicio incluye los recortes que no se pueden reutilizar y lo que consume la sierra. Es una estimación; la distribución busca aprovechar mejor la madera, sin garantizar el mínimo posible.</p>
 </section>
 {% for board in result.boards %}
 <section class="panel report-panel">
   <h2>Plancha {{ loop.index }} · {{ board.format }} · {{ products[board.product_id].name }}</h2>
-  <p>{{ materials[board.type_id].name }} · {{ materials[board.type_id].thickness }} mm · {{ board.length }} × {{ board.width }} mm</p>
+  <p>{{ materials[board.type_id].name }} · {{ materials[board.type_id].thickness|num }} mm · {{ board.length|num }} × {{ board.width|num }} mm</p>
   <svg class="cut-board" viewBox="0 0 {{ board.length }} {{ board.width }}" role="img" aria-label="Distribución de piezas en la plancha {{ loop.index }}">
     <rect width="{{ board.length }}" height="{{ board.width }}" class="board-background"/>
     {% for leftover in board.leftovers %}
       <rect x="{{ leftover.x }}" y="{{ leftover.y }}" width="{{ leftover.length }}" height="{{ leftover.width }}" class="{{ 'reusable-space' if leftover.reusable else 'scrap-space' }}"/>
     {% endfor %}
     {% for piece in board.pieces %}
-      <rect x="{{ piece.x }}" y="{{ piece.y }}" width="{{ piece.length }}" height="{{ piece.width }}" class="cut-piece"><title>{{ piece.name }} · {{ piece.length }} × {{ piece.width }} mm</title></rect>
+      <rect x="{{ piece.x }}" y="{{ piece.y }}" width="{{ piece.length }}" height="{{ piece.width }}" class="cut-piece"><title>{{ piece.name }} · {{ piece.length|num }} × {{ piece.width|num }} mm</title></rect>
     {% endfor %}
   </svg>
   <p class="muted">Verde: piezas · Azul: sobrante reutilizable · Gris: recorte · Blanco: pérdida por sierra.</p>
   <details><summary>Detalle de cortes y sobrantes</summary>
     <table><thead><tr><th>Pieza</th><th>Posición X / Y (mm)</th><th>Medidas (mm)</th><th>Girada</th></tr></thead><tbody>
-    {% for piece in board.pieces %}<tr><td>{{ piece.name }}</td><td>{{ piece.x }} / {{ piece.y }}</td><td>{{ piece.length }} × {{ piece.width }}</td><td>{{ 'Sí' if piece.rotated else 'No' }}</td></tr>{% endfor %}
+    {% for piece in board.pieces %}<tr><td>{{ piece.name }}</td><td>{{ piece.x|num }} / {{ piece.y|num }}</td><td>{{ piece.length|num }} × {{ piece.width|num }}</td><td>{{ 'Sí' if piece.rotated else 'No' }}</td></tr>{% endfor %}
     </tbody></table>
-    <ul>{% for leftover in board.leftovers %}<li>{{ leftover.length }} × {{ leftover.width }} mm · {{ 'Reutilizable' if leftover.reusable else 'Desperdicio' }}</li>{% endfor %}</ul>
+    <ul>{% for leftover in board.leftovers %}<li>{{ leftover.length|num }} × {{ leftover.width|num }} mm · {{ 'Reutilizable' if leftover.reusable else 'Desperdicio' }}</li>{% endfor %}</ul>
   </details>
 </section>
 {% endfor %}
-{% else %}<p class="notice">No hay un plan vigente. Completa el despiece y calcula el plan.</p>{% endif %}
+{% else %}<p class="notice">Agrega el producto y sus piezas; después pulsa «Calcular plan» para ver cómo se cortarán las planchas.</p>{% endif %}
 {% endblock %}

@@ -31,6 +31,7 @@ Python 3.12, Flask, PostgreSQL en Supabase, HTML, CSS, JavaScript y Jinja2.
 - `woodmetrics/services.py`: validaciones del negocio.
 - `woodmetrics/cutting.py`: distribución de piezas y balance de áreas.
 - `woodmetrics/planning.py`: datos del plan, vigencia y estadísticas semanales.
+- `woodmetrics/presentation.py`: formato de números y fechas en las pantallas.
 - `woodmetrics/templates/`: vistas.
 - `woodmetrics/static/`: estilos y JavaScript.
 

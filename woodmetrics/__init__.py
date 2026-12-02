@@ -22,6 +22,10 @@ def create_app(test_config=None):
     from .controllers import bp
 
     app.register_blueprint(bp)
+    from .presentation import number_label, input_number, date_label
+    app.add_template_filter(number_label, 'num')
+    app.add_template_filter(input_number, 'input_num')
+    app.add_template_filter(date_label, 'short_date')
     from .seed import register_commands
 
     register_commands(app)
