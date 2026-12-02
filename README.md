@@ -21,6 +21,7 @@ Python 3.12, Flask, PostgreSQL en Supabase, HTML, CSS, JavaScript y Jinja2.
 - Despiece por producto y distribución rectangular por cortes guillotina.
 - Comparación entre orden de ingreso y distribución mejorada.
 - Residuos estimados por semana y tipo de producto, en m² y porcentaje ponderado.
+- Gráfica de evolución de seis semanas en el inicio, con acceso al informe de residuos y los pedidos con mayor desperdicio.
 
 ## Estructura MVC
 

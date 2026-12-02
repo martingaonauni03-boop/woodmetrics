@@ -41,6 +41,7 @@
               </a>
             {% endif %}
           {% endfor %}
+          <a class="{{ 'active' if request.endpoint=='web.waste_report' }}" href="{{ url_for('web.waste_report') }}"><span class="nav-dot"></span>Residuos</a>
         </nav>
         <div class="sidebar-bottom">
           <span class="avatar">

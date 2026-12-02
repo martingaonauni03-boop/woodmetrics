@@ -1,0 +1,24 @@
+<a class="panel waste-card" href="{{ url_for('web.waste_report',week=week) }}" aria-label="Ver detalle de residuos por semana, producto y pedido">
+  <div class="panel-title"><h2>Desperdicio por semana</h2><span>Ver detalle →</span></div>
+  {% if trend.has_data %}
+    <svg class="waste-chart" viewBox="0 0 375 225" role="img" aria-label="Porcentaje de desperdicio estimado de las últimas seis semanas">
+      {% for tick in trend.ticks %}
+        <line x1="40" x2="355" y1="{{ tick.y }}" y2="{{ tick.y }}" class="chart-grid"/>
+        <text x="32" y="{{ tick.y+4 }}" text-anchor="end">{{ '%g'|format(tick.value) }}%</text>
+      {% endfor %}
+      {% for segment in trend.segments %}<polyline points="{{ segment }}" class="chart-line"/>{% endfor %}
+      {% for point in trend.points %}
+        {% if point.percent is not none %}
+          <circle cx="{{ point.x }}" cy="{{ point.y }}" r="4" class="chart-point"><title>Semana del {{ point.label }}: {{ '%.2f'|format(point.percent) }}%</title></circle>
+        {% endif %}
+        <text x="{{ point.x }}" y="214" text-anchor="middle">{{ point.label }}</text>
+      {% endfor %}
+    </svg>
+    <p class="muted">Porcentaje estimado · Últimas seis semanas</p>
+  {% else %}
+    <div class="chart-empty"><span class="chart-empty-icon" aria-hidden="true">▥</span>
+      <strong>Aún no hay planes calculados</strong>
+      <span>La evolución del desperdicio aparecerá aquí.</span>
+    </div>
+  {% endif %}
+</a>

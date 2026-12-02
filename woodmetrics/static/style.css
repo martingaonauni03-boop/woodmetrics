@@ -624,3 +624,19 @@ input[type=checkbox] {
 .report-panel .panel-title { padding:0 0 16px; }
 .report-panel > p { margin:16px 0; }
 .report-panel h3 { margin:24px 0 12px; }
+.dashboard-columns { display:grid; grid-template-columns:minmax(0, 1.4fr) minmax(0, 1fr); gap:24px; align-items:start; }
+.dashboard-columns > .panel { min-width:0; }
+.waste-card { display:block; color:var(--ink); }
+.waste-card:hover { border-color:var(--green); }
+.waste-card .panel-title { gap:12px; }
+.waste-card .panel-title span { white-space:nowrap; color:var(--green); font-size:12px; }
+.waste-card > p { padding:0 24px 16px; }
+.waste-chart { display:block; width:100%; padding:0 12px; }
+.waste-chart text { font-size:10px; fill:var(--muted); }
+.chart-grid { stroke:var(--line); stroke-width:1; }
+.chart-line { fill:none; stroke:var(--green); stroke-width:3; stroke-linejoin:round; }
+.chart-point { fill:var(--green); }
+.chart-empty { min-height:245px; padding:24px; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:8px; text-align:center; color:var(--muted); }
+.chart-empty strong { color:var(--ink); }
+.chart-empty-icon { font-size:36px; color:var(--green); }
+@media(max-width:1100px) { .dashboard-columns { grid-template-columns:1fr; } }

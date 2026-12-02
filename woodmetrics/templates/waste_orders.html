@@ -1,0 +1,12 @@
+<section class="panel report-panel">
+  <h2>Pedidos con mayor desperdicio</h2>
+  <p class="muted">Semana del {{ comparison.start }} al {{ comparison.end }} · Ordenados por área desperdiciada.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Pedido</th><th>Producto</th><th>Tipo</th><th>Desperdicio (m²)</th><th>Desperdicio (%)</th></tr></thead>
+    <tbody>{% for row in statistics.order_rows %}
+      <tr><td><a href="{{ url_for('web.order_plan',record_id=row.order_id) }}">{{ row.order }}</a></td>
+        <td>{{ row.product }}</td><td>{{ row.kind }}</td>
+        <td>{{ '%.3f'|format(row.waste_area/1000000) }}</td><td>{{ '%.2f'|format(row.waste_percent) }}%</td></tr>
+    {% else %}<tr><td colspan="5">No hay planes vigentes para comparar.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>

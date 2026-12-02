@@ -2,7 +2,7 @@
 
 import secrets
 import re
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, date, timezone, timedelta
 from functools import wraps
 from flask import (
     Blueprint,
@@ -24,7 +24,7 @@ from .models import (
 )
 from .services import validate, validate_user, is_last_admin, PRODUCT_KINDS
 from .cutting import calculate_plan, totals
-from .planning import plan_source, current_plan, weekly_statistics
+from .planning import plan_source, current_plan, weekly_statistics, waste_trend
 
 bp = Blueprint("web", __name__)
 # Etiqueta, campos visibles y relaciones. Las tablas se seleccionan exclusivamente de esta lista.
@@ -176,20 +176,33 @@ def logout():
 @bp.get("/")
 @login_required
 def dashboard():
+    week = selected_week()
+    counts = {}
+    for table in ('clients', 'orders', 'board_types', 'formats', 'pieces'):
+        counts[table] = count_records(table)
+    return render_template('dashboard.html', counts=counts, recent=get_recent_orders(),
+                           week=week, trend=waste_trend(week))
+
+
+def selected_week():
     today = datetime.now(timezone(timedelta(hours=-5))).isocalendar()
     week = request.args.get('week', f'{today.year}-W{today.week:02d}')
     if not re.fullmatch(r'\d{4}-W\d{2}', week):
         abort(400, description='Selecciona una semana válida.')
     try:
-        comparison = weekly_statistics(week)
+        date.fromisocalendar(int(week[:4]), int(week[6:]), 1)
     except ValueError:
         abort(400, description='Selecciona una semana válida.')
-    counts = {}
-    for table in ("clients", "orders", "board_types", "formats", "pieces"):
-        counts[table] = count_records(table)
-    recent = get_recent_orders()
-    return render_template('dashboard.html', counts=counts, recent=recent,
-                           week=week, statistics=comparison['current'], comparison=comparison)
+    return week
+
+
+@bp.get('/residuos')
+@login_required
+def waste_report():
+    week = selected_week()
+    comparison = weekly_statistics(week)
+    return render_template('waste.html', title='Residuos', week=week,
+                           statistics=comparison['current'], comparison=comparison)
 
 
 @bp.route('/orders/<int:record_id>/plan', methods=['GET', 'POST'])

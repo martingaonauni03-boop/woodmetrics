@@ -1,6 +1,7 @@
 """Datos del plan y estadísticas; el cálculo geométrico está en cutting.py."""
 
 from datetime import datetime, date, timezone, timedelta
+from math import ceil
 from .models import get_records
 from .cutting import totals
 
@@ -33,6 +34,7 @@ def period_statistics(start, end, orders, plans, catalog):
     baseline_area = 0
     pending = 0
     valid_orders = set()
+    order_rows = []
     for order in orders:
         created = datetime.fromisoformat(order['created_at'])
         if created.tzinfo is None:
@@ -49,28 +51,42 @@ def period_statistics(start, end, orders, plans, catalog):
         valid_orders.add(order['id'])
         baseline_area += result['baseline']['input_area']
         products = {p['id']: p for p in source['products']}
+        product_boards = {}
         for board in result['boards']:
             kind = products[board['product_id']]['kind']
             group = groups.setdefault(kind, {'boards': [], 'orders': set()})
             group['boards'].append(board)
             group['orders'].add(order['id'])
             all_boards.append(board)
+            product_boards.setdefault(board['product_id'], []).append(board)
+        for product_id, boards in product_boards.items():
+            product = products[product_id]
+            order_rows.append({
+                'order_id': order['id'], 'order': order['name'],
+                'product': product['name'], 'kind': product['kind'], **totals(boards),
+            })
     rows = []
     for kind, group in sorted(groups.items()):
         rows.append({'kind': kind, 'orders': len(group['orders']), **totals(group['boards'])})
     return {
         'rows': rows, 'totals': totals(all_boards), 'pending': pending,
         'orders': len(valid_orders), 'baseline_area': baseline_area,
+        'order_rows': sorted(order_rows, key=lambda row: row['waste_area'], reverse=True),
     }
+
+
+def planning_data():
+    orders = get_records('orders')
+    plans = {p['order_id']: p for p in get_records('cutting_plans')}
+    catalog = {table: get_records(table) for table in (
+        'pieces', 'formats', 'settings', 'products', 'board_types')}
+    return orders, plans, catalog
 
 
 def weekly_statistics(week):
     year, number = week.split('-W')
     start = date.fromisocalendar(int(year), int(number), 1)
-    orders = get_records('orders')
-    plans = {p['order_id']: p for p in get_records('cutting_plans')}
-    catalog = {table: get_records(table) for table in (
-        'pieces', 'formats', 'settings', 'products', 'board_types')}
+    orders, plans, catalog = planning_data()
     current = period_statistics(start, start + timedelta(days=7), orders, plans, catalog)
     previous = period_statistics(start - timedelta(days=7), start, orders, plans, catalog)
     return {
@@ -80,3 +96,33 @@ def weekly_statistics(week):
         'previous_start': (start - timedelta(days=7)).strftime('%d/%m/%Y'),
         'previous_end': (start - timedelta(days=1)).strftime('%d/%m/%Y'),
     }
+
+
+def waste_trend(week):
+    """Seis semanas; los periodos sin planes no se representan como desperdicio cero."""
+    year, number = week.split('-W')
+    latest = date.fromisocalendar(int(year), int(number), 1)
+    orders, plans, catalog = planning_data()
+    points = []
+    segments = []
+    segment = []
+    for index in range(6):
+        start = latest - timedelta(weeks=5-index)
+        report = period_statistics(start, start + timedelta(days=7), orders, plans, catalog)
+        percent = report['totals']['waste_percent'] if report['orders'] else None
+        point = {'label': start.strftime('%d/%m'), 'percent': percent,
+                 'x': 45 + index * 60}
+        points.append(point)
+    maximum = max(5, ceil(max((p['percent'] or 0 for p in points), default=0) / 5) * 5)
+    for point in points:
+        percent = point['percent']
+        point['y'] = 190 - percent / maximum * 150 if percent is not None else None
+        if percent is None:
+            if segment: segments.append(' '.join(segment))
+            segment = []
+        else:
+            segment.append(f"{point['x']},{point['y']}")
+    if segment: segments.append(' '.join(segment))
+    ticks = [{'value': value, 'y': 190-value/maximum*150} for value in (0, maximum/2, maximum)]
+    return {'points': points, 'segments': segments, 'ticks': ticks,
+            'has_data': any(p['percent'] is not None for p in points)}
