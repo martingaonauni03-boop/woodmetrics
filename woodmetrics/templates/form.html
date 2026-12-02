@@ -31,6 +31,7 @@
                       {% if kind == 'board_types' %}
                         data-category="{{ option.category_id }}"
                       {% endif %}
+                      {% if kind == 'products' %}data-order="{{ option.order_id }}"{% endif %}
                       {% if record.get(key, '')|string == option.id|string %}
                         selected
                       {% endif %}
@@ -40,6 +41,12 @@
                         · {{ option.thickness }} mm · {{ option.finish }}
                       {% endif %}
                     </option>
+                  {% endfor %}
+                </select>
+              {% elif kind=='product_kind' %}
+                <select name="{{ key }}" id="{{ key }}" required>
+                  {% for choice in product_kinds %}
+                    <option {{ 'selected' if record.get(key)==choice }}>{{ choice }}</option>
                   {% endfor %}
                 </select>
               {% elif kind=='role' %}

@@ -1,6 +1,8 @@
 """Controladores MVC: autenticación, permisos, formularios y respuestas HTTP."""
 
 import secrets
+import re
+from datetime import datetime, timezone, timedelta
 from functools import wraps
 from flask import (
     Blueprint,
@@ -18,8 +20,11 @@ from werkzeug.security import check_password_hash
 from .models import (
     get_record, get_records, count_records, get_recent_orders,
     save_record, delete_record, IntegrityError,
+    db,
 )
-from .services import validate, validate_user, is_last_admin
+from .services import validate, validate_user, is_last_admin, PRODUCT_KINDS
+from .cutting import calculate_plan, totals
+from .planning import plan_source, current_plan, weekly_statistics
 
 bp = Blueprint("web", __name__)
 # Etiqueta, campos visibles y relaciones. Las tablas se seleccionan exclusivamente de esta lista.
@@ -63,10 +68,16 @@ ENTITIES = {
             ("setting_id", "Configuración", "settings"),
         ],
     ),
+    "products": (
+        "Productos",
+        [('order_id', 'Pedido', 'orders'), ('name', 'Producto / referencia', 'text'),
+         ('kind', 'Tipo de producto', 'product_kind')],
+    ),
     "pieces": (
         "Piezas",
         [
             ("order_id", "Pedido", "orders"),
+            ('product_id', 'Producto', 'products'),
             ("name", "Nombre de pieza", "text"),
             ("category_id", "Categoría", "categories"),
             ("type_id", "Tipo de tablero", "board_types"),
@@ -165,11 +176,51 @@ def logout():
 @bp.get("/")
 @login_required
 def dashboard():
+    today = datetime.now(timezone(timedelta(hours=-5))).isocalendar()
+    week = request.args.get('week', f'{today.year}-W{today.week:02d}')
+    if not re.fullmatch(r'\d{4}-W\d{2}', week):
+        abort(400, description='Selecciona una semana válida.')
+    try:
+        comparison = weekly_statistics(week)
+    except ValueError:
+        abort(400, description='Selecciona una semana válida.')
     counts = {}
     for table in ("clients", "orders", "board_types", "formats", "pieces"):
         counts[table] = count_records(table)
     recent = get_recent_orders()
-    return render_template("dashboard.html", counts=counts, recent=recent)
+    return render_template('dashboard.html', counts=counts, recent=recent,
+                           week=week, statistics=comparison['current'], comparison=comparison)
+
+
+@bp.route('/orders/<int:record_id>/plan', methods=['GET', 'POST'])
+@login_required
+def order_plan(record_id):
+    order = get_record('orders', record_id)
+    if order is None:
+        abort(404)
+    source = plan_source(order)
+    if request.method == 'POST':
+        try:
+            if order['status'] == 'Cancelado':
+                raise ValueError('No se puede calcular un pedido cancelado.')
+            if any(not p.get('product_id') for p in source['pieces']):
+                raise ValueError('Asigna cada pieza a un producto antes de calcular.')
+            result = calculate_plan(source['pieces'], source['formats'], source['settings'])
+            result['source'] = source
+            db().request('POST', 'rpc/woodmetrics_save_plan', data={
+                'p_order_id': record_id, 'p_version': order['version'], 'p_result': result,
+            })
+            flash('Plan calculado y guardado.', 'success')
+            return redirect(url_for('web.order_plan', record_id=record_id))
+        except (ValueError, IntegrityError) as error:
+            flash(str(error), 'error')
+    saved = get_records('cutting_plans', {'order_id': record_id}, limit=1)
+    plan = saved[0] if saved else None
+    valid = current_plan(order, plan, source)
+    return render_template('plan.html', title='Plan de corte', order=order, source=source,
+                           result=plan['result'] if valid else None,
+                           products={p['id']: p for p in source['products']},
+                           materials={t['id']: t for t in source['materials']})
 
 
 @bp.get("/admin/<entity>")
@@ -209,6 +260,8 @@ def listing(entity):
 def edit(entity, record_id=None):
     check_entity(entity)
     record = {"active": 1, "enabled": 1}
+    if entity in ('products', 'pieces') and request.method == 'GET':
+        record['order_id'] = request.args.get('order_id', '')
     if record_id:
         record = get_record(entity, record_id)
         if record is None:
@@ -224,7 +277,7 @@ def edit(entity, record_id=None):
                 values = validate(entity, request.form)
             if entity == "orders" and not record_id:
                 values["user_id"] = g.user["id"]
-            if entity == "pieces" and record_id:
+            if entity in ('pieces', 'products') and record_id:
                 original_order = get_record("orders", record["order_id"])
                 if original_order["status"] == "Cancelado":
                     raise ValueError(
@@ -241,12 +294,16 @@ def edit(entity, record_id=None):
                 values["version"] = record["version"] + 1
             save_record(entity, values, record_id)
             flash("Registro guardado correctamente.", "success")
+            if entity in ('products', 'pieces'):
+                return redirect(url_for('web.order_plan', record_id=values['order_id']))
             return redirect(url_for("web.listing", entity=entity))
         except (ValueError, IntegrityError) as exc:
             flash(str(exc), "error")
             record = dict(request.form)
             for key in ("active", "enabled", "rotate"):
                 record.setdefault(key, 0)
+    if entity == 'products' and record_id:
+        record['order_id'] = get_record('products', record_id)['order_id']
     if (
         entity in ("formats", "pieces")
         and record.get("type_id")
@@ -267,6 +324,7 @@ def edit(entity, record_id=None):
         record=record,
         options=options,
         editing=bool(record_id),
+        product_kinds=PRODUCT_KINDS,
     )
 
 
@@ -282,7 +340,7 @@ def delete(entity, record_id):
     elif entity == "users" and is_last_admin(record):
         flash("Debe existir al menos un administrador.", "error")
     elif (
-        entity == "pieces"
+        entity in ('pieces', 'products')
         and get_record("orders", record["order_id"])["status"]
         == "Cancelado"
     ):

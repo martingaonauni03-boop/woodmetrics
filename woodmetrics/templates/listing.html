@@ -87,6 +87,9 @@
                 {% endif %}
                 <td>
                   <div class="actions">
+                    {% if entity=='orders' %}
+                      <a href="{{ url_for('web.order_plan',record_id=r.id) }}">Despiece y cortes</a>
+                    {% endif %}
                     <a href="{{ url_for('web.edit',entity=entity,record_id=r.id) }}">
                       Editar
                     </a>

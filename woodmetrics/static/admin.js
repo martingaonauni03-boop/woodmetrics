@@ -61,3 +61,20 @@ if (search) {
     document.getElementById('no-matches').hidden = visible > 0;
   });
 }
+
+const order = document.getElementById('order_id');
+const product = document.getElementById('product_id');
+if (order && product) {
+  const products = Array.from(product.options).slice(1).map(option => option.cloneNode(true));
+  function filterProducts() {
+    const selected = product.value;
+    product.replaceChildren(new Option('Selecciona un producto del pedido', ''));
+    for (const option of products) {
+      if (option.dataset.order === order.value) product.add(option.cloneNode(true));
+    }
+    product.value = selected;
+    product.disabled = !order.value;
+  }
+  order.addEventListener('change', filterProducts);
+  filterProducts();
+}

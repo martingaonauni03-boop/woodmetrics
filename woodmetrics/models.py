@@ -11,7 +11,7 @@ from werkzeug.exceptions import ServiceUnavailable
 
 TABLES = (
     "users", "categories", "board_types", "formats",
-    "clients", "settings", "orders", "pieces",
+    "clients", "settings", "orders", "pieces", "products", "cutting_plans",
 )
 DECIMAL_FIELDS = {
     "board_types": ("thickness",),
@@ -79,6 +79,8 @@ class SupabaseDatabase:
                     "empty_order": "Agrega al menos una pieza antes de marcar Listo.",
                     "database_not_empty": "La base de destino no está vacía. No se modificó ningún registro.",
                     "missing_table": "La importación no contiene todas las tablas requeridas.",
+                    'stale_plan': 'El pedido cambió. Vuelve a calcular el plan.',
+                    'product_order_changed': 'No se puede trasladar un producto a otro pedido.',
                 }
                 message = messages.get(details.get("message"), "No se pudo guardar: revisa los datos relacionados.")
                 raise IntegrityError(message) from None

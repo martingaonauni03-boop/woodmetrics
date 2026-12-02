@@ -4,6 +4,8 @@ import math
 from werkzeug.security import generate_password_hash
 from .models import get_record, get_records, count_records
 
+PRODUCT_KINDS = ('Mesa', 'Mesa esquinera', 'Puerta', 'Cajón', 'Marco', 'Otro')
+
 
 def required(data, key):
     value = data.get(key, "").strip()
@@ -108,8 +110,19 @@ def validate(entity, data):
     elif entity == "orders":
         values["client_id"] = reference(data, "client_id", "clients")
         values["setting_id"] = reference(data, "setting_id", "settings")
+    elif entity == "products":
+        values['order_id'] = reference(data, 'order_id', 'orders')
+        values['kind'] = required(data, 'kind')
+        if values['kind'] not in PRODUCT_KINDS:
+            raise ValueError('Selecciona un tipo de producto válido.')
+        if get_record('orders', values['order_id'])['status'] == 'Cancelado':
+            raise ValueError('No se puede modificar un pedido cancelado.')
     elif entity == "pieces":
         values["order_id"] = reference(data, "order_id", "orders")
+        values['product_id'] = reference(data, 'product_id', 'products')
+        product = get_record('products', values['product_id'])
+        if product['order_id'] != values['order_id']:
+            raise ValueError('El producto no pertenece al pedido seleccionado.')
         values["type_id"] = reference(data, "type_id", "board_types")
         values["length"] = number(data, "length")
         values["width"] = number(data, "width")

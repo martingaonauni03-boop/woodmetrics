@@ -8,6 +8,47 @@
       + Nuevo pedido
     </a>
   </div>
+  <section class="panel report-panel">
+    <div class="panel-title">
+      <h2>Comparación semanal de residuos estimados</h2>
+      <form method="get"><label for="week">Semana del pedido</label>
+        <input id="week" name="week" type="week" value="{{ week }}" required>
+        <button class="button secondary">Consultar</button>
+      </form>
+    </div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Semana</th><th>Pedidos con plan</th><th>Material (m²)</th><th>Sobrante reutilizable (m²)</th><th>Desperdicio (m²)</th><th>Desperdicio (%)</th></tr></thead>
+      <tbody>{% for item,label in [(comparison.previous,comparison.previous_start ~ ' – ' ~ comparison.previous_end),(statistics,comparison.start ~ ' – ' ~ comparison.end)] %}
+        <tr><td>{{ label }}</td><td>{{ item.orders }}</td>
+          <td>{{ '%.3f'|format(item.totals.input_area/1000000) }}</td>
+          <td>{{ '%.3f'|format(item.totals.reusable_area/1000000) }}</td>
+          <td>{{ '%.3f'|format(item.totals.waste_area/1000000) }}</td>
+          <td>{{ ('%.2f'|format(item.totals.waste_percent)) ~ '%' if item.orders else 'Sin planes' }}</td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+    {% if statistics.orders and comparison.previous.orders %}
+      <p>Variación del desperdicio: {{ '%+.2f'|format(statistics.totals.waste_percent-comparison.previous.totals.waste_percent) }} puntos porcentuales respecto a la semana anterior.</p>
+    {% endif %}
+    <h3>Desglose por producto · {{ comparison.start }} – {{ comparison.end }}</h3>
+    <p>{{ statistics.orders }} pedidos con plan vigente · {{ statistics.pending }} pendientes de calcular o actualizar.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Producto</th><th>Pedidos</th><th>Planchas</th><th>Material (m²)</th><th>Sobrante reutilizable (m²)</th><th>Desperdicio (m²)</th><th>Desperdicio (%)</th></tr></thead>
+      <tbody>{% for row in statistics.rows %}
+        <tr><td>{{ row.kind }}</td><td>{{ row.orders }}</td><td>{{ row.board_count }}</td>
+          <td>{{ '%.3f'|format(row.input_area/1000000) }}</td>
+          <td>{{ '%.3f'|format(row.reusable_area/1000000) }}</td>
+          <td>{{ '%.3f'|format(row.waste_area/1000000) }}</td>
+          <td>{{ '%.2f'|format(row.waste_percent) }}%</td></tr>
+      {% else %}<tr><td colspan="7">No hay planes vigentes en esta semana.</td></tr>{% endfor %}</tbody>
+      <tfoot><tr><th>Total</th><td>{{ statistics.orders }}</td><td>{{ statistics.totals.board_count }}</td>
+        <td>{{ '%.3f'|format(statistics.totals.input_area/1000000) }}</td>
+        <td>{{ '%.3f'|format(statistics.totals.reusable_area/1000000) }}</td>
+        <td>{{ '%.3f'|format(statistics.totals.waste_area/1000000) }}</td>
+        <td>{{ '%.2f'|format(statistics.totals.waste_percent) }}%</td></tr></tfoot>
+    </table></div>
+    <p class="muted">El porcentaje se calcula sobre el área total de las planchas. No incluye pedidos cancelados ni planes desactualizados. Cada producto tiene su propio lote de corte.</p>
+    <p>Material de referencia: {{ '%.3f'|format(statistics.baseline_area/1000000) }} m² · Material del plan mejorado: {{ '%.3f'|format(statistics.totals.input_area/1000000) }} m².</p>
+  </section>
   <div class="metrics">
     {% for key,label in [('orders','Pedidos'),('clients','Clientes'),('board_types','Tipos de tablero'),('formats','Formatos')] %}
       <a class="metric" href="{{ url_for('web.listing',entity=key) if g.user.role=='admin' or key not in admin_only else '#' }}">

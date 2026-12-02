@@ -608,3 +608,19 @@ input[type=checkbox] {
 .full {
   justify-content:center
 }
+.cut-board {
+  display:block;
+  width:100%;
+  max-width:700px;
+  max-height:500px;
+  border:1px solid var(--line);
+  margin:16px 0;
+}
+.board-background { fill:#fff; }
+.cut-piece { fill:#b6d7b9; stroke:#34784a; stroke-width:1; vector-effect:non-scaling-stroke; }
+.reusable-space { fill:#bdd9ee; }
+.scrap-space { fill:#ddd; }
+.report-panel { padding:24px; margin-bottom:24px; }
+.report-panel .panel-title { padding:0 0 16px; }
+.report-panel > p { margin:16px 0; }
+.report-panel h3 { margin:24px 0 12px; }
