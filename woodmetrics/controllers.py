@@ -1,5 +1,3 @@
-"""Controladores MVC: autenticación, permisos, formularios y respuestas HTTP."""
-
 import secrets
 import re
 from datetime import datetime, date, timezone, timedelta
@@ -28,7 +26,6 @@ from .presentation import number_label
 from .planning import plan_source, live_plan, weekly_statistics, waste_trend
 
 bp = Blueprint("web", __name__)
-# Etiqueta, campos visibles y relaciones. Las tablas se seleccionan exclusivamente de esta lista.
 ENTITIES = {
     "categories": ("Categorías", [("name", "Nombre", "text")]),
     "board_types": (
@@ -142,7 +139,10 @@ def headers(response):
 
 @bp.context_processor
 def context():
-    return {"entities": ENTITIES, "admin_only": ADMIN_ONLY}
+    menu = [(key, info[0]) for key, info in ENTITIES.items()]
+    menu.append(('residuos', 'Residuos'))
+    menu.sort(key=lambda item: item[1].casefold())
+    return {"entities": ENTITIES, "admin_only": ADMIN_ONLY, "menu": menu}
 
 
 def login_required(fn):
@@ -199,6 +199,13 @@ def dashboard():
 
 
 def selected_week():
+    if 'date' in request.args:
+        try:
+            selected = date.fromisoformat(request.args['date'])
+        except ValueError:
+            abort(400, description='Selecciona una fecha válida.')
+        year, week, _ = selected.isocalendar()
+        return f'{year}-W{week:02d}'
     today = datetime.now(timezone(timedelta(hours=-5))).isocalendar()
     week = request.args.get('week', f'{today.year}-W{today.week:02d}')
     if not re.fullmatch(r'\d{4}-W\d{2}', week):
@@ -215,7 +222,8 @@ def selected_week():
 def waste_report():
     week = selected_week()
     comparison = weekly_statistics(week)
-    return render_template('waste.html', title='Residuos', week=week,
+    selected_date = request.args.get('date', comparison['start_date'])
+    return render_template('waste.html', title='Residuos', selected_date=selected_date,
                            statistics=comparison['current'], comparison=comparison)
 
 

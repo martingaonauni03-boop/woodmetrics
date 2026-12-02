@@ -5,11 +5,11 @@
 <section class="panel report-panel">
   <div class="report-week">
     <div><h2>Resumen de la semana</h2><p class="muted">{{ comparison.start }} – {{ comparison.end }}</p></div>
-    <form method="get" class="week-picker"><label for="week">Elige una semana</label>
-      <div><input id="week" name="week" type="week" value="{{ week }}" required><button class="button secondary">Ver semana</button></div>
+    <form method="get" class="week-picker"><label for="date">Elige la fecha</label>
+      <div><input id="date" name="date" type="date" value="{{ selected_date }}" required><button class="button secondary">Consultar</button></div>
     </form>
   </div>
-  <div class="week-navigation"><a href="{{ url_for('web.waste_report',week=comparison.previous_week) }}">← Semana anterior</a><a href="{{ url_for('web.waste_report',week=comparison.next_week) }}">Semana siguiente →</a></div>
+  <div class="week-navigation"><a href="{{ url_for('web.waste_report',date=comparison.previous_date) }}">← Semana anterior</a><a href="{{ url_for('web.waste_report',date=comparison.next_date) }}">Semana siguiente →</a></div>
   <div class="waste-summary">
     <div class="waste-summary-item waste-emphasis"><span>Desperdicio</span><strong>{{ statistics.totals.waste_percent|num ~ '%' if statistics.orders else 'Sin datos' }}</strong><small>{{ (statistics.totals.waste_area/1000000)|num }} m² que no se pueden aprovechar</small></div>
     <div class="waste-summary-item"><span>Para reutilizar</span><strong>{{ (statistics.totals.reusable_area/1000000)|num }} <small>m²</small></strong><small>Sobrantes que se pueden guardar para otro trabajo</small></div>

@@ -1,5 +1,3 @@
-"""Datos del plan y estadísticas; el cálculo geométrico está en cutting.py."""
-
 from datetime import datetime, date, timezone, timedelta
 from math import ceil
 from .models import get_records
@@ -28,7 +26,6 @@ def current_plan(order, plan, source):
 
 
 def live_plan(order, plan, source):
-    """Recalcula un plan existente si cambiaron sus datos, sin escribir desde una consulta."""
     if not plan or order['status'] == 'Cancelado':
         return None
     if current_plan(order, plan, source):
@@ -44,7 +41,6 @@ def live_plan(order, plan, source):
 
 
 def period_statistics(start, end, orders, plans, catalog):
-    """Porcentaje ponderado: suma de desperdicio / suma de material utilizado."""
     groups = {}
     all_boards = []
     baseline_area = 0
@@ -107,17 +103,17 @@ def weekly_statistics(week):
     previous = period_statistics(start - timedelta(days=7), start, orders, plans, catalog)
     return {
         'current': current, 'previous': previous,
+        'start_date': start.isoformat(),
         'start': start.strftime('%d/%m/%Y'),
         'end': (start + timedelta(days=6)).strftime('%d/%m/%Y'),
         'previous_start': (start - timedelta(days=7)).strftime('%d/%m/%Y'),
         'previous_end': (start - timedelta(days=1)).strftime('%d/%m/%Y'),
-        'previous_week': (start-timedelta(days=7)).strftime('%G-W%V'),
-        'next_week': (start+timedelta(days=7)).strftime('%G-W%V'),
+        'previous_date': (start-timedelta(days=7)).isoformat(),
+        'next_date': (start+timedelta(days=7)).isoformat(),
     }
 
 
 def waste_trend(week):
-    """Seis semanas; los periodos sin planes no se representan como desperdicio cero."""
     year, number = week.split('-W')
     latest = date.fromisocalendar(int(year), int(number), 1)
     orders, plans, catalog = planning_data()
@@ -128,7 +124,7 @@ def waste_trend(week):
         start = latest - timedelta(weeks=5-index)
         report = period_statistics(start, start + timedelta(days=7), orders, plans, catalog)
         percent = report['totals']['waste_percent'] if report['orders'] else None
-        point = {'label': start.strftime('%d/%m'), 'percent': percent,
+        point = {'label': start.strftime('%d/%m'), 'date': start.isoformat(), 'percent': percent,
                  'x': 45 + index * 60}
         points.append(point)
     maximum = max(5, ceil(max((p['percent'] or 0 for p in points), default=0) / 5) * 5)

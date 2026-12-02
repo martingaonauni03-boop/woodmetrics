@@ -1,5 +1,3 @@
-"""Formato de números y fechas para las pantallas; no modifica los cálculos."""
-
 from decimal import Decimal, ROUND_HALF_UP, InvalidOperation
 from datetime import datetime, timezone, timedelta
 
@@ -20,7 +18,6 @@ def number_label(value):
 
 
 def input_number(value):
-    """Quita ceros decimales sin redondear el valor que se va a editar."""
     try:
         return format(Decimal(str(value)).normalize(), 'f')
     except (InvalidOperation, ValueError, TypeError):

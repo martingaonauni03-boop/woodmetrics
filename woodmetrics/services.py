@@ -1,5 +1,3 @@
-"""Reglas de negocio ejecutadas en servidor; nunca confía en el formulario."""
-
 import math
 from werkzeug.security import generate_password_hash
 from .models import get_record, get_records, count_records

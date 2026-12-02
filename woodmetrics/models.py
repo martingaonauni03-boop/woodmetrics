@@ -1,5 +1,3 @@
-"""Acceso a PostgreSQL mediante la API HTTPS de Supabase."""
-
 import json
 import re
 from urllib.error import HTTPError, URLError
@@ -22,7 +20,7 @@ DECIMAL_FIELDS = {
 
 
 class IntegrityError(Exception):
-    """La base de datos rechazó un registro o una relación."""
+    pass
 
 
 class DatabaseUnavailable(ServiceUnavailable):

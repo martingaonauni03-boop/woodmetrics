@@ -75,7 +75,6 @@ CREATE INDEX ON public.orders(user_id);
 CREATE INDEX ON public.pieces(order_id);
 CREATE INDEX ON public.pieces(type_id);
 
--- Las escrituras y la actualización de versiones se realizan en una transacción.
 CREATE FUNCTION public.woodmetrics_piece_guard() RETURNS trigger
 LANGUAGE plpgsql SET search_path = '' AS $$
 BEGIN
@@ -190,7 +189,6 @@ FOR EACH STATEMENT EXECUTE FUNCTION public.woodmetrics_catalog_changed();
 CREATE TRIGGER settings_changed AFTER UPDATE ON public.settings
 FOR EACH STATEMENT EXECUTE FUNCTION public.woodmetrics_catalog_changed();
 
--- Solo el backend con la clave secreta puede usar estas tablas por la API.
 DO $$
 DECLARE table_name text;
 BEGIN
@@ -208,7 +206,6 @@ REVOKE EXECUTE ON FUNCTION public.woodmetrics_order_guard() FROM PUBLIC, anon, a
 REVOKE EXECUTE ON FUNCTION public.woodmetrics_catalog_changed() FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION public.woodmetrics_admin_guard() FROM PUBLIC, anon, authenticated;
 
--- Importación inicial: conserva identificadores, contraseñas cifradas y versiones.
 CREATE FUNCTION public.woodmetrics_import(p_data jsonb) RETURNS jsonb
 LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE

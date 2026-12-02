@@ -1,5 +1,3 @@
-"""Distribución rectangular por cortes guillotina y balance de áreas en mm²."""
-
 from collections import defaultdict
 
 
@@ -10,7 +8,6 @@ def orientations(piece):
 
 
 def split_space(space, length, width, kerf):
-    """Separa una pieza con un corte vertical y luego uno horizontal."""
     x, y, available_length, available_width = space
     right = max(0, available_length - length - kerf)
     bottom = max(0, available_width - width - kerf)
@@ -99,7 +96,6 @@ def totals(boards):
 
 
 def calculate_plan(pieces, formats, settings):
-    """Compara el orden de ingreso con varias ordenaciones, sin prometer óptimo global."""
     if not pieces:
         raise ValueError('Agrega las piezas del pedido antes de calcular.')
     if sum(piece['quantity'] for piece in pieces) > 2000:
