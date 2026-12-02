@@ -27,7 +27,7 @@
         </div>
         <nav>
           <a class="{{ 'active' if request.endpoint=='web.dashboard' }}" href="{{ url_for('web.dashboard') }}">
-            ◈
+            <span class="nav-dot" aria-hidden="true">◈</span>
             <span>
               Vista general
             </span>
@@ -35,13 +35,12 @@
           {% for key, info in entities.items() %}
             {% if g.user.role=='admin' or key not in admin_only %}
               <a class="{{ 'active' if entity is defined and entity==key }}" href="{{ url_for('web.listing',entity=key) }}">
-                <span class="nav-dot">
-                </span>
+                <span class="nav-dot" aria-hidden="true">◈</span>
                 {{ info[0] }}
               </a>
             {% endif %}
           {% endfor %}
-          <a class="{{ 'active' if request.endpoint=='web.waste_report' }}" href="{{ url_for('web.waste_report') }}"><span class="nav-dot"></span>Residuos</a>
+          <a class="{{ 'active' if request.endpoint=='web.waste_report' }}" href="{{ url_for('web.waste_report') }}"><span class="nav-dot" aria-hidden="true">◈</span>Residuos</a>
         </nav>
         <div class="sidebar-bottom">
           <span class="avatar">

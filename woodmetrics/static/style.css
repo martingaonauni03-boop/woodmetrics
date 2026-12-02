@@ -95,10 +95,14 @@ nav a.active {
   font-weight:600
 }
 .nav-dot {
-  width:7px;
-  height:7px;
-  border:1px solid currentColor;
-  border-radius:2px
+  width:12px;
+  flex:0 0 12px;
+  line-height:1;
+  font-size:14px;
+  color:#9ba39b
+}
+nav a.active .nav-dot {
+  color:var(--green)
 }
 .sidebar-bottom {
   margin-top:auto;
@@ -512,9 +516,6 @@ input[type=checkbox] {
     white-space:nowrap;
     font-size:12px;
     padding:7px 10px
-  }
-  .nav-dot {
-    display:none
   }
   .main {
     margin-left:0

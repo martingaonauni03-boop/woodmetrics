@@ -244,7 +244,7 @@ def order_plan(record_id):
     saved = get_records('cutting_plans', {'order_id': record_id}, limit=1)
     plan = saved[0] if saved else None
     result = live_plan(order, plan, source)
-    return render_template('plan.html', title='Plan de corte', order=order, source=source,
+    return render_template('plan.html', title='Plan de corte', entity='orders', order=order, source=source,
                            result=result,
                            products={p['id']: p for p in source['products']},
                            materials={t['id']: t for t in source['materials']})
