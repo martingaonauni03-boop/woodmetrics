@@ -134,11 +134,18 @@ def waste_trend(week):
         percent = point['percent']
         point['y'] = 190 - percent / maximum * 150 if percent is not None else None
         if percent is None:
-            if segment: segments.append(' '.join(segment))
+            if segment: segments.append(chart_segment(segment))
             segment = []
         else:
-            segment.append(f"{point['x']},{point['y']}")
-    if segment: segments.append(' '.join(segment))
+            segment.append(point)
+    if segment: segments.append(chart_segment(segment))
     ticks = [{'value': value, 'y': 190-value/maximum*150} for value in (0, maximum/2, maximum)]
     return {'points': points, 'segments': segments, 'ticks': ticks,
             'has_data': any(p['percent'] is not None for p in points)}
+
+
+def chart_segment(points):
+    return {
+        'line': ' '.join(f"{p['x']},{p['y']}" for p in points),
+        'start_x': points[0]['x'], 'end_x': points[-1]['x'],
+    }

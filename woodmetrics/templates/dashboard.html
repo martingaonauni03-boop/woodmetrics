@@ -26,6 +26,7 @@
       <h2>
         Últimos pedidos
       </h2>
+      <small class="muted">{{ recent|length }} de {{ counts.orders }} pedidos</small>
       <a href="{{ url_for('web.listing',entity='orders') }}">
         Ver todos
       </a>
