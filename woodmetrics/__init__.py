@@ -5,7 +5,7 @@ from flask import Flask
 from dotenv import load_dotenv
 
 
-def create_app(test_config=None):
+def create_app():
     load_dotenv(Path(__file__).resolve().parent.parent / ".env")
     app = Flask(__name__, instance_relative_config=True)
     app.config.update(
@@ -17,8 +17,6 @@ def create_app(test_config=None):
         SESSION_COOKIE_SECURE=os.environ.get("COOKIE_SECURE") == "1",
         MAX_CONTENT_LENGTH=65536,
     )
-    if test_config:
-        app.config.update(test_config)
     from .controllers import bp
 
     app.register_blueprint(bp)

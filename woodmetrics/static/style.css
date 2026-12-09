@@ -148,12 +148,6 @@ nav a.active .nav-dot {
   padding:0 40px;
   font-size:12px
 }
-.workspace-tag {
-  font-size:11px;
-  border:1px solid var(--line);
-  border-radius:20px;
-  padding:5px 12px
-}
 .muted {
   color:var(--muted)
 }
@@ -523,9 +517,6 @@ input[type=checkbox] {
   .topbar {
     height:50px;
     padding:0 18px
-  }
-  .workspace-tag {
-    display:none
   }
   .content {
     padding:25px 16px

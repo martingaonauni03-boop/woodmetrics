@@ -11,7 +11,6 @@ from flask import (
     url_for,
     flash,
     abort,
-    jsonify,
     g,
 )
 from werkzeug.security import check_password_hash
@@ -22,7 +21,6 @@ from .models import (
 )
 from .services import validate, validate_user, is_last_admin, PRODUCT_KINDS
 from .cutting import calculate_plan, totals
-from .presentation import number_label
 from .planning import plan_source, live_plan, weekly_statistics, waste_trend
 
 bp = Blueprint("web", __name__)
@@ -415,18 +413,6 @@ def status(record_id):
     except (ValueError, IntegrityError) as exc:
         flash(str(exc), "error")
     return redirect(url_for("web.listing", entity="orders"))
-
-
-@bp.get("/api/board-types")
-@login_required
-def board_types():
-    category_id = request.args.get("category_id")
-    types = get_records("board_types", {"category_id": category_id}, order="name.asc")
-    result = []
-    for board_type in types:
-        name = f"{board_type['name']} · {number_label(board_type['thickness'])} mm · {board_type['finish']}"
-        result.append({"id": board_type["id"], "name": name})
-    return jsonify(result)
 
 
 @bp.get("/health")

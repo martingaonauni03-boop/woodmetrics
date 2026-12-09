@@ -65,15 +65,7 @@
     <main class="{{ 'main' if g.user else 'login-main' }}">
       {% if g.user %}
         <header class="topbar">
-          <span>
-            Administración
-            <span class="muted">
-              / {{ title or 'Vista general' }}
-            </span>
-          </span>
-          <span class="workspace-tag">
-            WoodMetrics
-          </span>
+          <span>{{ title or 'Vista general' }}</span>
         </header>
       {% endif %}
       <div class="content">
