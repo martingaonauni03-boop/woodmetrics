@@ -90,14 +90,10 @@ class SupabaseDatabase:
 
 def db():
     if "db" not in g:
-        factory = current_app.config.get("DATABASE_FACTORY")
-        if factory:
-            g.db = factory()
-        else:
-            g.db = SupabaseDatabase(
-                current_app.config["SUPABASE_URL"],
-                current_app.config["SUPABASE_SECRET_KEY"],
-            )
+        g.db = SupabaseDatabase(
+            current_app.config["SUPABASE_URL"],
+            current_app.config["SUPABASE_SECRET_KEY"],
+        )
     return g.db
 
 
