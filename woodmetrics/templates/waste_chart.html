@@ -1,3 +1,4 @@
+{# Gráfica de desperdicio semanal de la vista general. #}
 <a class="panel waste-card" href="{{ url_for('web.waste_report',date=trend.points[-1].date) }}" aria-label="Ver detalle de residuos por semana, producto y pedido">
   <div class="panel-title"><h2>Desperdicio por semana</h2><span>Ver detalle →</span></div>
   {% if trend.has_data %}
